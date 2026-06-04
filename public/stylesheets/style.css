@@ -158,13 +158,16 @@ input:focus {
 
 /* Mensaje de Error */
 .error-message {
-    background-color: rgba(239, 68, 68, 0.1);
-    border: 1px solid #ef4444;
-    padding: 0.7rem;
+    background-color: rgba(220, 38, 38, 0.25);
+    border: 2px solid #ef4444;
+    padding: 1rem;
     border-radius: var(--radius);
-    font-size: 0.85rem;
-    /* Sobrescribir el estilo inline del HTML */
-    color: #ff8080 !important; 
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #ffffff !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
 }
 
 /* Enlace de Registro */

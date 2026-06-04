@@ -1,7 +1,7 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const crypto = require('crypto');
 
-// Definimos la ruta donde se guardará el archivo físico de la base de datos
 const dbPath = path.join(__dirname, 'usuarios.db');
 
 const db = new sqlite3.Database(dbPath, (err) => {
@@ -12,7 +12,41 @@ const db = new sqlite3.Database(dbPath, (err) => {
     }
 });
 
-// Inicializamos la base de datos y creamos la tabla si no existe
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+    const [salt, hash] = stored.split(':');
+    const verify = crypto.scryptSync(password, salt, 64).toString('hex');
+    return hash === verify;
+}
+
+function createUser(nombre, apellido, correo, contrasena) {
+    return new Promise((resolve, reject) => {
+        const hashed = hashPassword(contrasena);
+        db.run(
+            'INSERT INTO usuarios (nombre, apellido, correo, contrasena) VALUES (?, ?, ?, ?)',
+            [nombre, apellido, correo, hashed],
+            function (err) {
+                if (err) reject(err);
+                else resolve({ id: this.lastID, nombre, apellido, correo });
+            }
+        );
+    });
+}
+
+function findUserByEmail(correo) {
+    return new Promise((resolve, reject) => {
+        db.get('SELECT * FROM usuarios WHERE correo = ?', [correo], (err, row) => {
+            if (err) reject(err);
+            else resolve(row || null);
+        });
+    });
+}
+
 db.serialize(() => {
     db.run(`
         CREATE TABLE IF NOT EXISTS usuarios (
@@ -32,4 +66,4 @@ db.serialize(() => {
     });
 });
 
-module.exports = db;
+module.exports = { db, createUser, findUserByEmail, verifyPassword };

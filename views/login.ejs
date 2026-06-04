@@ -39,15 +39,22 @@
           </button>
         </div>
 
+        <!-- Mostrar mensaje de éxito si existe -->
+        <% if (locals.success) { %>
+          <div style="color: #4ade80; margin-top: 1rem; text-align: center; padding: 0.8rem; border: 2px solid #4ade80; border-radius: 4px; font-weight: 700;">
+            <%= success %>
+          </div>
+        <% } %>
+
         <!-- Mostrar mensaje de error si existe -->
         <% if (error) { %>
-          <div class="error-message" style="color: red; margin-top: 10px; text-align: center;">
+          <div class="error-message">
             <%= error %>
           </div>
         <% } %>
 
         <div class="signup-link">
-          <p>¿No tienes una cuenta? <a href="#">Haz clic aquí para crear una</a></p>
+          <p>¿No tienes una cuenta? <a href="/register">Haz clic aquí para crear una</a></p>
         </div>
       </form>
     </main>

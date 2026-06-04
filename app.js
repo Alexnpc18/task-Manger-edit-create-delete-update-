@@ -1,14 +1,13 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
-const dotenv = require('dotenv');
 const path = require('path');
-const db = require('./database/conection');
+const { createUser, findUserByEmail, verifyPassword } = require('./database/conection');
 
 // --- IMPORTACIÓN DE TUS CLASES ---
 const { TaskManager } = require('./models/TaskManager'); 
 
-dotenv.config();
+const JWT_SECRET = 'clave_secreta_pagina_node_2024';
 const app = express();
 
 // --- CONFIGURACIONES ---
@@ -25,8 +24,7 @@ const authMiddleware = (req, res, next) => {
     if (!token) return res.redirect('/');
     
     try {
-        // Verificamos el token usando el secreto del .env
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
         // Guardamos los datos decodificados (que ahora incluyen 'email')
         req.user = decoded;
         next();
@@ -39,40 +37,27 @@ const authMiddleware = (req, res, next) => {
 
 app.get('/', (req, res) => {
     if (req.cookies.access_token) return res.redirect('/dashboard');
- res.render('login', { title: 'Login', error: null });
+    const success = req.query.registered === 'ok' ? 'Cuenta creada correctamente. Ahora puedes iniciar sesión.' : null;
+    res.render('login', { title: 'Login', error: null, success });
 });
 
-app.post('/login', (req, res) => {
+app.post('/login', async (req, res) => {
     try {
         const { email, contrasena } = req.body;
+        console.log('POST /login recibido - email:', email);
 
-        // Limpiamos espacios por si acaso
         const userEmail = email ? email.trim() : '';
         const userPass = contrasena ? contrasena.trim() : '';
-        const envEmail = process.env.USER_LOGIN ? process.env.USER_LOGIN.trim() : '';
-        const envPass = process.env.USER_PASS ? process.env.USER_PASS.trim() : '';
 
-        console.log(`Intentando comparar: [${userEmail}] con [${envEmail}]`);
-
-        if (userEmail === envEmail && userPass === envPass) {
-            console.log("¡ÉXITO! Las credenciales coinciden.");
-
-            // Verificamos que el secreto exista
-            const secret = process.env.JWT_SECRET || 'llave_auxiliar_por_si_falla_env';
-            
-            const token = jwt.sign({ email: userEmail }, secret, { expiresIn: '1h' });
-
-            res.cookie('access_token', token, { 
-                httpOnly: true,
-                secure: false 
-            });
-
-            console.log("Cookie creada, redirigiendo a Dashboard...");
+        const user = await findUserByEmail(userEmail);
+        if (user && verifyPassword(userPass, user.contrasena)) {
+            const token = jwt.sign({ email: userEmail, nombre: user.nombre }, JWT_SECRET, { expiresIn: '1h' });
+            res.cookie('access_token', token, { httpOnly: true, secure: false, sameSite: 'lax' });
             return res.redirect('/dashboard');
-        } 
+        }
 
-        console.log("FALLO: Las credenciales no coinciden.");
- return res.render('login', { title: 'Login', error: 'Correo o contraseña incorrectos' });
+        console.log('LOGIN FALLIDO para:', userEmail);
+        return res.render('login', { title: 'Login', error: 'Correo o contraseña incorrectos' });
 
     } catch (error) {
         console.error("ERROR CRÍTICO EN LOGIN:", error);
@@ -81,6 +66,29 @@ app.post('/login', (req, res) => {
 });
 app.get('/logout', (req, res) => {
     res.clearCookie('access_token').redirect('/');
+});
+
+// --- REGISTRO DE USUARIOS ---
+
+app.get('/register', (req, res) => {
+    res.render('register', { title: 'Registro', error: null });
+});
+
+app.post('/register', async (req, res) => {
+    try {
+        const { nombre, apellido, email, contrasena } = req.body;
+        if (!nombre || !apellido || !email || !contrasena) {
+            return res.render('register', { title: 'Registro', error: 'Todos los campos son obligatorios' });
+        }
+        await createUser(nombre.trim(), apellido.trim(), email.trim(), contrasena);
+        res.redirect('/?registered=ok');
+    } catch (err) {
+        if (err.code === 'SQLITE_CONSTRAINT') {
+            return res.render('register', { title: 'Registro', error: 'El correo ya está registrado' });
+        }
+        console.error("ERROR EN REGISTRO:", err);
+        res.status(500).send("Error interno del servidor");
+    }
 });
 
 // --- RUTAS DEL DASHBOARD (GESTIÓN DE TAREAS) ---
